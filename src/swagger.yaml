@@ -1,0 +1,226 @@
+openapi: 3.0.0
+info:
+  title: Blog API - INF222 EC1 TAF1
+  description: |
+    API RESTful pour la gestion d'articles de blog.
+    Développée avec **Node.js + Express + SQLite**.
+    
+    ## Fonctionnalités
+    - CRUD complet sur les articles
+    - Filtrage par catégorie, auteur, date
+    - Recherche dans le titre et le contenu
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000
+    description: Serveur local de développement
+
+tags:
+  - name: Articles
+    description: Gestion des articles du blog
+
+paths:
+
+  /api/articles:
+    get:
+      tags: [Articles]
+      summary: Lister tous les articles
+      description: Retourne tous les articles, avec filtres optionnels par catégorie, auteur ou date.
+      parameters:
+        - in: query
+          name: categorie
+          schema: { type: string }
+          description: "Filtrer par catégorie (ex: Tech)"
+        - in: query
+          name: auteur
+          schema: { type: string }
+          description: Filtrer par auteur
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+          description: "Filtrer par date (format: YYYY-MM-DD)"
+      responses:
+        '200':
+          description: Liste des articles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleListResponse'
+
+    post:
+      tags: [Articles]
+      summary: Créer un nouvel article
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticleInput'
+            example:
+              titre: "Introduction à Node.js"
+              contenu: "Node.js est un environnement d'exécution JavaScript côté serveur basé sur le moteur V8 de Chrome."
+              auteur: "Alice Dupont"
+              categorie: "Tech"
+              tags: ["nodejs", "javascript", "backend"]
+      responses:
+        '201':
+          description: Article créé avec succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleSingleResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/articles/search:
+    get:
+      tags: [Articles]
+      summary: Rechercher des articles
+      description: Recherche dans le titre et le contenu des articles.
+      parameters:
+        - in: query
+          name: query
+          required: true
+          schema: { type: string }
+          description: "Texte à rechercher"
+          example: "javascript"
+      responses:
+        '200':
+          description: Résultats de recherche
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/articles/{id}:
+    get:
+      tags: [Articles]
+      summary: Récupérer un article par ID
+      parameters:
+        - $ref: '#/components/parameters/ArticleId'
+      responses:
+        '200':
+          description: Article trouvé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleSingleResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Articles]
+      summary: Modifier un article
+      parameters:
+        - $ref: '#/components/parameters/ArticleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticleUpdate'
+            example:
+              titre: "Node.js - Guide complet"
+              categorie: "Backend"
+              tags: ["nodejs", "express", "api"]
+      responses:
+        '200':
+          description: Article mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleSingleResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Articles]
+      summary: Supprimer un article
+      parameters:
+        - $ref: '#/components/parameters/ArticleId'
+      responses:
+        '200':
+          description: Article supprimé
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Article #1 supprimé avec succès."
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    ArticleId:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer }
+      description: ID numérique de l'article
+
+  schemas:
+    Article:
+      type: object
+      properties:
+        id:        { type: integer,  example: 1 }
+        titre:     { type: string,   example: "Introduction à Node.js" }
+        contenu:   { type: string,   example: "Node.js est un environnement..." }
+        auteur:    { type: string,   example: "Alice Dupont" }
+        categorie: { type: string,   example: "Tech" }
+        tags:      { type: array, items: { type: string }, example: ["nodejs","javascript"] }
+        date:      { type: string,   example: "2026-03-22 10:30:00" }
+
+    ArticleInput:
+      type: object
+      required: [titre, contenu, auteur]
+      properties:
+        titre:     { type: string }
+        contenu:   { type: string }
+        auteur:    { type: string }
+        categorie: { type: string, default: "General" }
+        tags:      { type: array, items: { type: string }, default: [] }
+
+    ArticleUpdate:
+      type: object
+      properties:
+        titre:     { type: string }
+        contenu:   { type: string }
+        categorie: { type: string }
+        tags:      { type: array, items: { type: string } }
+
+    ArticleListResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        count:   { type: integer }
+        data:    { type: array, items: { $ref: '#/components/schemas/Article' } }
+
+    ArticleSingleResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+        data:    { $ref: '#/components/schemas/Article' }
+
+  responses:
+    BadRequest:
+      description: "400 - Requête mal formée"
+      content:
+        application/json:
+          example: { success: false, message: "Le champ titre est obligatoire." }
+    NotFound:
+      description: "404 - Article non trouvé"
+      content:
+        application/json:
+          example: { success: false, message: "Article #5 introuvable." }
+    ServerError:
+      description: "500 - Erreur serveur interne"
+      content:
+        application/json:
+          example: { success: false, message: "Erreur serveur." }
